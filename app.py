@@ -116,3 +116,15 @@ def delete_application(application_id):
         connection.commit()
         return redirect(url_for("applications"))
     return render_template("confirm_delete.html", row=row, title="Delete application")
+
+
+@app.get("/dashboard")
+def dashboard():
+    connection = db.get_db()
+    counts = dict.fromkeys(STATUSES, 0)
+    counts.update(connection.execute("SELECT status, COUNT(*) FROM applications GROUP BY status"))
+    due = connection.execute(
+        """SELECT * FROM applications WHERE status IN (?, ?) AND follow_up_on <= ?
+           ORDER BY follow_up_on, id""", ("Applied", "Interviewing", date.today().isoformat())
+    ).fetchall()
+    return render_template("dashboard.html", title="Dashboard", counts=counts, due=due)

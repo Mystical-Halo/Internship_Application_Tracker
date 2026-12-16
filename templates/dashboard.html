@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+<h2>Applications by status</h2>
+<dl class="counts">{% for status, count in counts.items() %}<div><dt>{{ status }}</dt><dd>{{ count }}</dd></div>{% endfor %}</dl>
+<h2>Follow-ups due</h2>
+{% if due %}<ul class="due">{% for row in due %}
+<li><a href="{{ url_for('edit_application', application_id=row.id) }}">{{ row.company }} · {{ row.role }}</a><time>{{ row.follow_up_on }}</time></li>
+{% endfor %}</ul>{% else %}<p>You’re caught up. No follow-ups are due.</p>{% endif %}
+{% endblock %}

@@ -67,3 +67,16 @@ def test_filters(client):
     one = client.get("/applications?q=texas&status=Applied").data
     assert b"West Works" in one and b"Texas Labs" not in one and b"East Works" not in one
     assert b"No applications match" in client.get("/applications?q=absent").data
+
+
+def test_dashboard(client):
+    today = date.today()
+    for company, status, offset in [
+        ("Due Today", "Applied", 0), ("Earlier", "Interviewing", -1),
+        ("Upcoming", "Applied", 1), ("Inactive", "Rejected", -1)
+    ]:
+        submit(client, company=company, status=status, follow_up_on=(today + timedelta(days=offset)).isoformat())
+    page = client.get("/dashboard").get_data(as_text=True)
+    assert page.index("Earlier") < page.index("Due Today")
+    assert "Upcoming" not in page and "Inactive" not in page
+    assert "<dt>Offer</dt><dd>0</dd>" in page and "<dt>Applied</dt><dd>2</dd>" in page
