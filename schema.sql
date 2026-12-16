@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS applications (
     company TEXT NOT NULL,
     role TEXT NOT NULL,
     location TEXT,
+    work_mode TEXT CHECK (work_mode IN ('In office', 'Hybrid', 'Remote')),
     posting_url TEXT,
     status TEXT NOT NULL DEFAULT 'Saved'
         CHECK (status IN ('Saved','Applied','Interviewing','Offer','Rejected','Withdrawn')),

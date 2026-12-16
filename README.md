@@ -2,14 +2,16 @@
 
 A single-user Flask app for keeping internship applications in one place. Save job postings, track your progress, and see which deadlines are coming up.
 
-![Dark-mode Applications page showing fictional internship listings, status badges, and the application breakdown chart](docs/applications.png)
+![Light-mode Applications page showing fictional internship listings, status badges, and the application breakdown chart](docs/applications.png)
 
 ## What you can do
 
-- Add, edit, and delete applications. Each record holds the company, role, location, listing link, deadline, hourly pay, status, and notes.
-- Search by company or role and filter by status. The application table shows up to ten listings per page.
-- Mark applications as favorites or open **Expiring Soon** to see postings with deadlines from today through seven days from now, earliest first. **Expired** shows deadlines that have passed.
-- See the total application count and the count for each status in the sidebar. Switch between light and dark mode from the header. The browser remembers your theme choice.
+- Add, edit, and delete applications. Each record holds the company, role, location, work arrangement, listing link, deadline, hourly pay, status, and notes.
+- Search by company or role and filter by status, saved role names, or work arrangement. Use the column controls to sort by status, company, deadline, or salary. On phones, use the sort menu. Applications and Favorites default to company A–Z. Expiring Soon and Expired default to earliest deadline first. Each page shows up to ten listings.
+- When you filter or sort by a column, the desktop table gives that column more room and wraps long values.
+- Open **Expiring Soon** to see Saved postings with no application date and deadlines from today through fourteen days from now, earliest first. **Expired** shows Saved postings whose deadlines have passed. Use the trash icon on that tab to delete a posting after confirming.
+- See the total application count and the count for each status in the sidebar. The app opens in Light mode by default. Switch themes from the header and the browser remembers your choice.
+- Saved postings without an application date show yellow deadlines when due in eight to fourteen days, orange when due within seven days, and red after the deadline passes.
 
 ## Run locally
 
@@ -32,7 +34,7 @@ The app starts with an empty database at `instance/tracker.sqlite3`. Listings pe
 ## Track an application
 
 1. On **Applications**, select **New Application**. Enter the posting details and notes. Choose **Saved** for a posting you haven’t applied to yet. You can leave **Application date** blank and enter **Not Listed** if the posting gives no hourly rate.
-2. Select the company name to edit the record. Update the status as you hear back and use the **Favorite** checkbox to save it to **View Favorites**.
+2. Select the company name to edit the record and update its status. Check or uncheck **Favorite** directly in the table to add or remove it from **View Favorites**.
 3. Choose **Withdrawn** to keep an application in your history, or use **Delete application** to remove it.
 
 ## Open it on another device

@@ -15,11 +15,22 @@
     ('posting_url','Listing URL','url','Enter listing URL'),
     ('applied_on','Application date','date',''),
     ('expires_on','Deadline','date','')] %}
+    {% if field == 'location' %}<div class="location-group">{% endif %}
     <label>{{ label }}
       <input type="{{ type }}" name="{{ field }}" value="{{ values[field] or '' }}" {% if hint %}placeholder="{{ hint }}"{% endif %} {% if field != 'applied_on' %}required{% endif %} {% if field in errors %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
       {% if type == 'date' %}<button type="button" class="date-trigger" hidden aria-haspopup="dialog" {% if field in errors %}aria-describedby="{{ field }}-error"{% endif %}><span class="date-trigger-label"></span>{{ icon("calendar") }}</button>{% endif %}
       {{ field_error(field) }}
     </label>
+    {% if field == 'location' %}
+      <label>Work arrangement
+        <select name="work_mode" required {% if 'work_mode' in errors %}aria-invalid="true" aria-describedby="work_mode-error"{% endif %}>
+          <option value="" disabled {% if values.work_mode not in work_modes %}selected{% endif %}>Select arrangement</option>
+          {% for mode in work_modes %}<option value="{{ mode }}"{% if values.work_mode == mode %} selected{% endif %}>{{ mode|work_mode_label }}</option>{% endfor %}
+        </select>
+        {{ field_error("work_mode") }}
+      </label>
+    </div>
+    {% endif %}
   {% endfor %}
   <label>Salary ($/hr)
     <input type="text" name="hourly_salary" placeholder="Enter hourly rate" value="{{ values.hourly_salary or '' }}" required aria-describedby="salary-hint{% if 'hourly_salary' in errors %} hourly_salary-error{% endif %}" {% if 'hourly_salary' in errors %}aria-invalid="true"{% endif %}>

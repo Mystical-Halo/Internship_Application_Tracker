@@ -4,6 +4,27 @@ from pathlib import Path
 import click
 from flask import current_app, g
 
+WORK_MODES = ("In office", "Hybrid", "Remote")
+LEGACY_MODE_NAMES = {
+    "in office": "In office", "in-office": "In office",
+    "on-site": "In office", "onsite": "In office", "on site": "In office",
+    "hybrid": "Hybrid", "remote": "Remote",
+}
+
+
+def split_legacy_location(location):
+    text = (location or "").strip()
+    normalized = text.casefold()
+    for label, mode in LEGACY_MODE_NAMES.items():
+        if normalized == label:
+            return "", mode
+        if normalized.endswith(f" ({label})"):
+            return text[:-len(label) - 3].rstrip(), mode
+        if normalized.startswith(f"{label} (") and text.endswith(")"):
+            return text[len(label) + 2:-1].strip(), mode
+    return text, None
+
+
 def get_db():
     if "db" not in g:
         database_path = Path(current_app.instance_path) / "tracker.sqlite3"
@@ -36,6 +57,17 @@ def init_db():
         connection.execute("ALTER TABLE applications ADD COLUMN expires_on TEXT")
     if "hourly_salary" not in columns:
         connection.execute("ALTER TABLE applications ADD COLUMN hourly_salary TEXT")
+    if "work_mode" not in columns:
+        connection.execute(
+            "ALTER TABLE applications ADD COLUMN work_mode TEXT "
+            "CHECK (work_mode IN ('In office', 'Hybrid', 'Remote'))"
+        )
+        updates = []
+        for row in connection.execute("SELECT id, location FROM applications"):
+            _, mode = split_legacy_location(row["location"])
+            if mode:
+                updates.append((mode, row["id"]))
+        connection.executemany("UPDATE applications SET work_mode = ? WHERE id = ?", updates)
     connection.commit()
 
 

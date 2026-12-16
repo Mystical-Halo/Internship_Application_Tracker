@@ -1,51 +1,159 @@
 {% extends "base.html" %}
 {% from "icons.html" import icon %}
 {% set title = {'favorites': 'Favorites', 'expired': 'Expired', 'expiring': 'Expiring Soon'}.get(view, 'Your Applications') %}
+{% set expanded = ([sort_column] if sort_args else []) + (['status'] if status else []) + (['role'] if role_filter else []) + (['location'] if work_mode else []) %}
+{% macro expand_column(column) -%}
+  {% if column in expanded %} data-expand="{{ column }}"{% endif %}
+{%- endmacro %}
+{% macro sort_link(column, show_label=false) -%}
+  {% set active = sort_column == column %}
+  {% set next_direction = 'desc' if active and direction == 'asc' else 'asc' %}
+  {% set label = 'Sort by ' ~ column ~ (' descending' if next_direction == 'desc' else ' ascending') %}
+  <a class="column-sort{% if active %} is-active{% endif %}" aria-label="{{ label }}" title="{{ label }}"
+     href="{{ url_for('applications', view=view, q=query, status=status, work_mode=work_mode, role=role_filter, sort=column, direction=next_direction) }}">
+    {% if show_label %}<span>{{ column|title }}</span>{% endif %}
+    {{ icon(('sort-up' if direction == 'asc' else 'sort-down') if active else 'sort') }}
+  </a>
+{%- endmacro %}
+{% macro column_filter(field, label, prompt, options, selected) -%}
+  <form method="get" class="column-filter">
+    {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    {% if field != 'work_mode' and work_mode %}<input type="hidden" name="work_mode" value="{{ work_mode }}">{% endif %}
+    {% if field != 'role' and role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+    {% for key, value in sort_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <select name="{{ field }}" aria-label="{{ label }}" onchange="this.form.requestSubmit()">
+      <option value="">{{ prompt }}</option>
+      {% for option in options %}
+      <option value="{{ option }}"{% if selected and option|lower == selected|lower %} selected{% endif %}>{{ option|work_mode_label if field == 'work_mode' else option }}</option>
+      {% endfor %}
+    </select>
+  </form>
+{%- endmacro %}
 {% block content %}
 <section class="applications-card{% if full_page and page_count > 1 %} full-page{% endif %}" aria-labelledby="applications-title">
 <div class="heading">
   <h1 class="with-icon" id="applications-title">{{ icon({'favorites': 'favorite', 'expiring': 'clock', 'expired': 'expired'}.get(view, 'applications')) }}<span>{{ title }}</span></h1>
-  {% if not view %}
-  <a class="button with-icon" href="{{ url_for('new_application') }}">{{ icon("plus") }}<span>New Application</span></a>
-  {% endif %}
+  <div class="heading-actions">
+    {% if not view %}
+    <a class="button with-icon" href="{{ url_for('new_application') }}">{{ icon("plus") }}<span>New Application</span></a>
+    {% endif %}
+    <div class="deadline-legend">
+      <strong>Deadline</strong>
+      <ul class="deadline-key" aria-label="Deadline color key">
+        <li class="deadline-soon" title="Yellow · Due in 8 to 14 days">8–14 days</li>
+        <li class="deadline-urgent" title="Orange · Due today or within 7 days">0–7 days</li>
+        <li class="deadline-expired" title="Red · Deadline passed">Expired</li>
+      </ul>
+    </div>
+  </div>
 </div>
-<form method="get" class="filters">
+<form method="get" class="filters{% if view in ('expired', 'expiring') %} deadline-filters{% endif %}">
 {% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+{% if work_mode %}<input type="hidden" name="work_mode" value="{{ work_mode }}">{% endif %}
+{% if role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+{% for key, value in sort_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{% if view not in ('expired', 'expiring') %}
 <label><span class="with-icon">{{ icon("filter") }}Status</span><select name="status" onchange="this.form.requestSubmit()"><option value="">All statuses</option>
 {% for choice in statuses %}<option {% if choice == status %}selected{% endif %}>{{ choice }}</option>{% endfor %}</select></label>
+{% endif %}
 <label class="search-filter"><span class="with-icon">{{ icon("search") }}Search</span><input name="q" type="search" placeholder="Company or role" value="{{ query }}"></label>
-{% if query or status %}<a href="{{ url_for('applications', view=view) }}" class="with-icon">{{ icon("reset") }}<span>Clear filters</span></a>{% endif %}
+{% if query or status or work_mode or role_filter %}<a href="{{ url_for('applications', view=view, **sort_args) }}" class="with-icon">{{ icon("reset") }}<span>Clear filters</span></a>{% endif %}
 </form>
+<div class="column-filter-fallback{% if rows %} mobile-column-filters{% endif %}">
+  {{ column_filter('role', 'Filter by role', 'All roles', roles, role_filter) }}
+  {{ column_filter('work_mode', 'Filter by work arrangement', 'All work arrangements', work_modes, work_mode) }}
+</div>
 {% if rows %}
-<div class="scroll"><table role="table" aria-labelledby="applications-title">
-<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Company</th><th role="columnheader" scope="col">Role</th><th role="columnheader" scope="col">Location</th><th role="columnheader" scope="col">Deadline</th><th role="columnheader" scope="col">Salary</th><th role="columnheader" scope="col">Listing</th></tr></thead>
+<details class="mobile-sort">
+  <summary>Sort by {{ sort_column|title }} · {{ 'Ascending' if direction == 'asc' else 'Descending' }}</summary>
+  <div>{% for column in columns %}{{ sort_link(column, true) }}{% endfor %}</div>
+</details>
+<div class="scroll"><table role="table" aria-labelledby="applications-title"
+  {% if view == 'expired' %}class="expired-table"{% endif %}
+  {% if expanded %}data-adaptive-columns{% endif %}>
+<thead role="rowgroup">
+  <tr role="row">
+    {% for column in ('status', 'company', 'role', 'location', 'deadline', 'salary', 'listing') %}
+    <th role="columnheader" scope="col" data-column="{{ column }}"{% if column == 'listing' %} data-fixed-width{% endif %}{{ expand_column(column) }}{% if sort_column == column %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+      {% if column == 'location' %}
+        {{ column_filter('work_mode', 'Filter by work arrangement', 'Location · All', work_modes, work_mode) }}
+      {% elif column == 'role' %}
+        {{ column_filter('role', 'Filter by role', 'Role · All roles', roles, role_filter) }}
+      {% else %}
+        {{ column|title }}{% if column in columns %} {{ sort_link(column) }}{% endif %}
+      {% endif %}
+    </th>
+    {% endfor %}
+    <th role="columnheader" scope="col" class="favorite-heading" aria-label="Favorite" title="Favorite">
+      <span>Favorite</span>{{ icon("favorite") }}
+    </th>
+    {% if view == 'expired' %}<th role="columnheader" scope="col" aria-label="Delete"></th>{% endif %}
+  </tr>
+</thead>
 <tbody role="rowgroup">
 {% for row in rows %}
 <tr role="row">
-  <td role="cell"><span class="cell-label" aria-hidden="true">Status</span><span><span class="badge" style="--status-color: var(--{{ row.status|lower }})">{{ row.status }}</span></span></td>
-  <td role="cell"><span class="cell-label" aria-hidden="true">Company</span><span title="{{ row.company }}"><a href="{{ url_for('edit_application', application_id=row.id) }}">{{ row.company }}</a></span></td>
-  <td role="cell"><span class="cell-label" aria-hidden="true">Role</span><span title="{{ row.role }}">{{ row.role }}</span></td>
-  <td role="cell"><span class="cell-label" aria-hidden="true">Location</span><span title="{{ row.location or '' }}">{{ row.location or '—' }}</span></td>
-  <td role="cell"><span class="cell-label" aria-hidden="true">Deadline</span><span title="{{ row.expires_on|display_date if row.expires_on else '' }}">{% if row.expires_on %}<time datetime="{{ row.expires_on }}">{{ row.expires_on|display_date }}</time>{% else %}—{% endif %}</span></td>
-  <td role="cell"><span class="cell-label" aria-hidden="true">Salary</span><span>{% if row.hourly_salary == 'Not Listed' %}Not Listed{% elif row.hourly_salary is not none %}${{ row.hourly_salary }}/hr{% else %}—{% endif %}</span></td>
-  <td role="cell"><span class="cell-label" aria-hidden="true">Listing</span><span>{% if row.posting_url %}<a href="{{ row.posting_url }}" class="with-icon listing-link"><span>View listing</span>{{ icon("external") }}</a>{% else %}—{% endif %}</span></td>
+  <td role="cell"{{ expand_column('status') }}><span class="cell-label" aria-hidden="true">Status</span><span><span class="badge" style="--status-color: var(--{{ row.status|lower }})">{{ row.status }}</span></span></td>
+  <td role="cell"{{ expand_column('company') }}><span class="cell-label" aria-hidden="true">Company</span><span title="{{ row.company }}"><a href="{{ url_for('edit_application', application_id=row.id) }}">{{ row.company }}</a></span></td>
+  <td role="cell"{{ expand_column('role') }}><span class="cell-label" aria-hidden="true">Role</span><span title="{{ row.role }}">{{ row.role }}</span></td>
+  {% set location = row.location|display_location(row.work_mode) %}
+  <td role="cell"{{ expand_column('location') }}><span class="cell-label" aria-hidden="true">Location</span><span title="{{ location }}">{{ location }}</span></td>
+  <td role="cell"{{ expand_column('deadline') }}>
+    <span class="cell-label" aria-hidden="true">Deadline</span>
+    {% if row.expires_on %}
+      {% set deadline = row.expires_on|display_date %}
+      {% set unapplied = row.status == 'Saved' and not row.applied_on %}
+      {% set expired = unapplied and row.expires_on < today_iso %}
+      {% set soon = unapplied and today_iso <= row.expires_on <= highlight_end %}
+      {% set urgent = soon and row.expires_on <= week_end %}
+      <span title="{{ deadline }}{% if expired %} · Deadline passed{% elif urgent %} · Due within 7 days{% elif soon %} · Due within 14 days{% endif %}">
+        <time datetime="{{ row.expires_on }}"{% if expired or soon %} class="deadline-highlight {{ 'deadline-expired' if expired else 'deadline-urgent' if urgent else 'deadline-soon' }}"{% endif %}>{{ deadline }}</time>
+      </span>
+    {% else %}
+      <span>—</span>
+    {% endif %}
+  </td>
+  <td role="cell"{{ expand_column('salary') }}><span class="cell-label" aria-hidden="true">Salary</span><span>{% if row.hourly_salary == 'Not Listed' %}Not Listed{% elif row.hourly_salary is not none %}${{ row.hourly_salary }}/hr{% else %}—{% endif %}</span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Listing</span><span>{% if row.posting_url %}<a href="{{ row.posting_url }}" class="with-icon listing-link" aria-label="View listing for {{ row.company }}"><span>View</span>{{ icon("external") }}</a>{% else %}—{% endif %}</span></td>
+  <td role="cell" class="favorite-cell">
+    <span class="cell-label" aria-hidden="true">Favorite</span>
+    <form method="post" class="favorite-form"
+          action="{{ url_for('set_favorite', application_id=row.id, view=view, q=query, status=status, work_mode=work_mode, role=role_filter, page=page, **sort_args) }}">
+      <label class="favorite-toggle">
+        <input type="checkbox" name="favorite" aria-label="Favorite {{ row.company }} · {{ row.role }}"
+               {% if row.favorite %}checked{% endif %} onchange="this.form.requestSubmit()">
+      </label>
+      <noscript><button type="submit">Save favorite</button></noscript>
+    </form>
+  </td>
+  {% if view == 'expired' %}
+  <td role="cell" class="row-actions">
+    <a class="row-delete" href="{{ url_for('delete_application', application_id=row.id, view=view, q=query, page=page, work_mode=work_mode, role=role_filter, **sort_args) }}"
+       aria-label="Delete {{ row.company }} application" title="Delete application">{{ icon("trash") }}</a>
+  </td>
+  {% endif %}
 </tr>
 {% endfor %}
 </tbody></table></div>
-{% elif query or status %}<p>No applications match your filters.</p>{% elif view == 'favorites' %}<p>No favorites yet. Mark an application as a favorite in its form.</p>
-{% elif view == 'expired' %}<p>No postings have passed their expiration date.</p>
-{% elif view == 'expiring' %}<p>No application deadlines in the next week.</p>
+{% elif query or status or work_mode or role_filter %}<p>No applications match your filters.</p>{% elif view == 'favorites' %}<p>No favorites yet. Mark an application as a favorite in its form.</p>
+{% elif view == 'expired' %}<p>No saved postings have expired.</p>
+{% elif view == 'expiring' %}<p>No unapplied saved postings expire in the next two weeks.</p>
 {% else %}<p>No applications yet. Add your first posting to get started.</p>{% endif %}
 {% if page_count > 1 %}
 <nav class="pagination" aria-label="Application pages">
   {% if page > 1 %}
-  <a class="button with-icon" aria-label="Previous page" href="{{ url_for('applications', page=page-1, view=view, q=query, status=status) }}">{{ icon("left") }}</a>
+  <a class="button with-icon" aria-label="Previous page" href="{{ url_for('applications', page=page-1, view=view, q=query, status=status, work_mode=work_mode, role=role_filter, **sort_args) }}">{{ icon("left") }}</a>
   {% endif %}
   <span>Page {{ page }} of {{ page_count }}</span>
   {% if page < page_count %}
-  <a class="button with-icon" aria-label="Next page" href="{{ url_for('applications', page=page+1, view=view, q=query, status=status) }}">{{ icon("right") }}</a>
+  <a class="button with-icon" aria-label="Next page" href="{{ url_for('applications', page=page+1, view=view, q=query, status=status, work_mode=work_mode, role=role_filter, **sort_args) }}">{{ icon("right") }}</a>
   {% endif %}
 </nav>
 {% endif %}
 </section>
+{% if rows and expanded %}
+<script src="{{ url_for('static', filename='table-columns.js') }}" defer></script>
+{% endif %}
 {% endblock %}

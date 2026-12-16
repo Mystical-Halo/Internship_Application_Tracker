@@ -3,14 +3,14 @@
   const root = document.documentElement;
 
   function apply(theme) {
-    root.dataset.theme = theme === "light" ? "light" : "dark";
+    root.dataset.theme = theme === "dark" ? "dark" : "light";
   }
 
   // Apply a saved choice before the page renders.
   try {
     apply(localStorage.getItem(key));
   } catch {
-    apply("dark");
+    apply("light");
   }
 
   document.addEventListener("DOMContentLoaded", () => {
