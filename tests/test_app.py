@@ -1,0 +1,58 @@
+from datetime import date, timedelta
+
+import pytest
+
+import db
+from app import STATUSES, app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setitem(app.config, "DATABASE", tmp_path / "tracker.sqlite3")
+    monkeypatch.setitem(app.config, "TESTING", True)
+    with app.app_context():
+        db.init_db()
+    return app.test_client()
+
+
+def submit(client, company="North Works", role="Software Intern", status="Saved", **extra):
+    return client.post("/applications/new", data=dict(company=company, role=role, status=status, **extra))
+
+
+def test_save(client):
+    response = submit(client, company=" North Works ")
+    assert response.headers["Location"] == "/applications"
+    assert b"North Works" in client.get("/applications").data
+    with app.app_context():
+        row = db.get_db().execute("SELECT * FROM applications").fetchone()
+        assert (row["company"], row["applied_on"], row["follow_up_on"]) == ("North Works", None, None)
+
+
+@pytest.mark.parametrize("invalid", [
+    {"company": " "}, {"role": ""}, {"posting_url": "ftp://example.org"},
+    {"status": "Unknown"}, {"follow_up_on": "2027-02-30"},
+])
+def test_validation(client, invalid):
+    response = submit(client, notes="Keep these notes", **invalid)
+    assert b'role="alert"' in response.data and b"Keep these notes" in response.data
+    with app.app_context():
+        assert db.get_db().execute("SELECT count(*) FROM applications").fetchone()[0] == 0
+
+
+def test_edit_and_delete(client):
+    submit(client)
+    submit(client, company="West Works")
+    assert b"North Works" in client.get("/applications/1/edit").data
+    client.post("/applications/1/edit", data=dict(company="North Works", role="Software Intern",
+                                                 status="Applied", applied_on="2026-12-15"))
+    with app.app_context():
+        rows = db.get_db().execute("SELECT status, applied_on FROM applications ORDER BY id")
+        assert list(map(tuple, rows)) == [("Applied", "2026-12-15"), ("Saved", None)]
+    assert b"Keep application" in client.get("/applications/1/delete").data
+    assert b"North Works" in client.get("/applications").data
+    client.post("/applications/1/delete")
+    page = client.get("/applications").data
+    assert b"West Works" in page and b"North Works" not in page
+    for action in ("edit", "delete"):
+        for method in (client.get, client.post):
+            assert method(f"/applications/1/{action}").status_code == 404

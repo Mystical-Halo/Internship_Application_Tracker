@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Delete application?</h1>
+<p>This permanently removes your {{ row.role }} application at {{ row.company }} and its notes.</p>
+<form method="post"><button>Delete application</button> <a href="{{ url_for('edit_application', application_id=row.id) }}">Keep application</a></form>
+{% endblock %}
