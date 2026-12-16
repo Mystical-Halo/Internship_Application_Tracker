@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 {% block content %}
-<h1>Delete application?</h1>
+<h1 class="with-icon">{{ icon("trash") }}<span>Delete application?</span></h1>
 <p>This permanently removes your {{ row.role }} application at {{ row.company }} and its notes.</p>
-<form method="post"><button>Delete application</button> <a href="{{ url_for('edit_application', application_id=row.id) }}">Keep application</a></form>
+<form method="post" class="confirmation-actions"><button class="with-icon">{{ icon("trash") }}<span>Delete application</span></button> <a href="{{ url_for('edit_application', application_id=row.id) }}" class="with-icon">{{ icon("left") }}<span>Keep application</span></a></form>
 {% endblock %}

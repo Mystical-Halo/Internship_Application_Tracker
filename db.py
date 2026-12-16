@@ -27,6 +27,15 @@ def init_db():
     with current_app.open_resource("schema.sql") as schema_file:
         connection.executescript(schema_file.read().decode("utf-8"))
 
+    # CREATE TABLE IF NOT EXISTS leaves older installations intact.
+    connection.execute("BEGIN IMMEDIATE")
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(applications)")}
+    if "favorite" not in columns:
+        connection.execute("ALTER TABLE applications ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+    if "expires_on" not in columns:
+        connection.execute("ALTER TABLE applications ADD COLUMN expires_on TEXT")
+    if "hourly_salary" not in columns:
+        connection.execute("ALTER TABLE applications ADD COLUMN hourly_salary TEXT")
     connection.commit()
 
 

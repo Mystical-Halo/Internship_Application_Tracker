@@ -1,19 +1,62 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
 {% block content %}
-<h1>{{ title }}</h1>
-{% if errors %}<ul role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
-<form method="post" class="editor">
-  {% for field, label, type in [
-    ('company','Company','text'), ('role','Role','text'), ('location','Location','text'),
-    ('posting_url','Posting URL','url'), ('applied_on','Application date','date'),
-    ('follow_up_on','Follow-up date','date')] %}
-    <label>{{ label }}{% if field in ('company','role') %} (required){% endif %}
-      <input type="{{ type }}" name="{{ field }}" value="{{ values[field] or '' }}" {% if field in ('company','role') %}required{% endif %}>
+<section class="application-editor" aria-labelledby="editor-title">
+<h1 id="editor-title" class="with-icon">{{ icon("edit" if row else "plus") }}<span>{{ title }}</span></h1>
+{% macro field_error(field) -%}
+  {% if field in errors %}<span class="field-error" id="{{ field }}-error" role="alert">{{ errors[field] }}</span>{% endif %}
+{%- endmacro %}
+<p>Application date is optional. You can add it after applying.</p>
+<form method="post" class="editor" novalidate>
+  {% for field, label, type, hint in [
+    ('company','Company','text','Enter company'),
+    ('role','Role','text','Enter role'),
+    ('location','Location','text','Enter location'),
+    ('posting_url','Listing URL','url','Enter listing URL'),
+    ('applied_on','Application date','date',''),
+    ('expires_on','Deadline','date','')] %}
+    <label>{{ label }}
+      <input type="{{ type }}" name="{{ field }}" value="{{ values[field] or '' }}" {% if hint %}placeholder="{{ hint }}"{% endif %} {% if field != 'applied_on' %}required{% endif %} {% if field in errors %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
+      {% if type == 'date' %}<button type="button" class="date-trigger" hidden aria-haspopup="dialog" {% if field in errors %}aria-describedby="{{ field }}-error"{% endif %}><span class="date-trigger-label"></span>{{ icon("calendar") }}</button>{% endif %}
+      {{ field_error(field) }}
     </label>
   {% endfor %}
-  <label>Status<select name="status">{% for status in statuses %}<option {% if values.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></label>
-  <label class="wide">Notes<textarea name="notes" rows="5">{{ values.notes or '' }}</textarea></label>
-  <div class="wide"><button>Save application</button> <a href="{{ url_for('applications') }}">Cancel</a></div>
+  <label>Salary ($/hr)
+    <input type="text" name="hourly_salary" placeholder="Enter hourly rate" value="{{ values.hourly_salary or '' }}" required aria-describedby="salary-hint{% if 'hourly_salary' in errors %} hourly_salary-error{% endif %}" {% if 'hourly_salary' in errors %}aria-invalid="true"{% endif %}>
+    {{ field_error("hourly_salary") }}
+    <small id="salary-hint" class="field-hint">Enter Not Listed if the posting doesn’t include an hourly rate.</small>
+  </label>
+  <label>Status<select name="status" required {% if 'status' in errors %}aria-invalid="true" aria-describedby="status-error"{% endif %}>
+    <option value="" disabled {% if values.status not in statuses %}selected{% endif %}>Select status</option>
+    {% for status in statuses %}<option {% if values.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+  </select>{{ field_error("status") }}</label>
+  <label class="wide"><span class="with-icon">{{ icon("notes") }}Notes</span><textarea name="notes" rows="5" placeholder="e.g. Recruiter contact or interview details" required {% if 'notes' in errors %}aria-invalid="true" aria-describedby="notes-error"{% endif %}>{{ values.notes or '' }}</textarea>
+    {{ field_error("notes") }}
+  </label>
+  <div class="wide editor-footer">
+    <label class="check"><input type="checkbox" name="favorite" {% if values.favorite %}checked{% endif %}>{{ icon("favorite") }}Favorite</label>
+    <div class="editor-actions">
+      <button class="with-icon">{{ icon("save") }}<span>Save application</span></button>
+      <a href="{{ url_for('applications') }}" class="with-icon">{{ icon("close") }}<span>Cancel</span></a>
+    </div>
+  </div>
 </form>
-{% if row %}<p><a href="{{ url_for('delete_application', application_id=row.id) }}">Delete application</a></p>{% endif %}
+{% if row %}<p><a href="{{ url_for('delete_application', application_id=row.id) }}" class="with-icon">{{ icon("trash") }}<span>Delete application</span></a></p>{% endif %}
+</section>
+<dialog class="date-picker" aria-labelledby="calendar-title">
+  <div class="calendar-heading">
+    <button type="button" data-month="-1" aria-label="Previous month">{{ icon("left") }}</button>
+    <h2 id="calendar-title" aria-live="polite"></h2>
+    <button type="button" data-month="1" aria-label="Next month">{{ icon("right") }}</button>
+  </div>
+  <div class="calendar-weekdays" aria-hidden="true">
+    <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+  </div>
+  <div class="calendar-days"></div>
+  <div class="calendar-footer">
+    <button type="button" data-clear class="with-icon">{{ icon("reset") }}<span>Clear date</span></button>
+    <button type="button" data-close class="with-icon">{{ icon("close") }}<span>Close</span></button>
+  </div>
+</dialog>
+<script src="{{ url_for('static', filename='date-picker.js') }}" defer></script>
 {% endblock %}

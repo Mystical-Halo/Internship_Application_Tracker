@@ -1,0 +1,26 @@
+{% set paths = {
+  'applications': 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  'favorite': 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9Z',
+  'clock': 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 7v5l3 2',
+  'expired': 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM9 9l6 6m0-6-6 6',
+  'plus': 'M12 5v14M5 12h14',
+  'search': 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.5 4.5L20 20',
+  'filter': 'M3 5h18l-7 8v5l-4 2v-7Z',
+  'external': 'M14 4h6v6m0-6-9 9m7-1v7H5V6h7',
+  'left': 'm14 6-6 6 6 6',
+  'right': 'm10 6 6 6-6 6',
+  'edit': 'm4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4',
+  'save': 'm5 12 4 4L19 6',
+  'close': 'm6 6 12 12M18 6 6 18',
+  'trash': 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5',
+  'calendar': 'M4 6h16v14H4ZM8 4v4m8-4v4M4 10h16',
+  'reset': 'M4 11a8 8 0 1 1 2 7m-2-7V5m0 6h6',
+  'notes': 'M5 3h10l4 4v14H5ZM15 3v5h4M8 12h8m-8 4h8',
+  'sun': 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4m11.2-11.2L19 5',
+  'moon': 'M20.9 13.2A9 9 0 1 1 10.8 3.1a7 7 0 0 0 10.1 10.1Z'
+} %}
+{% macro icon(name) -%}
+<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="true" focusable="false"><path d="{{ paths[name] }}"/></svg>
+{%- endmacro %}

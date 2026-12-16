@@ -1,17 +1,51 @@
 {% extends "base.html" %}
+{% from "icons.html" import icon %}
+{% set title = {'favorites': 'Favorites', 'expired': 'Expired', 'expiring': 'Expiring Soon'}.get(view, 'Your Applications') %}
 {% block content %}
-<div class="heading"><h1>Applications</h1><a class="button" href="{{ url_for('new_application') }}">Add application</a></div>
+<section class="applications-card{% if full_page and page_count > 1 %} full-page{% endif %}" aria-labelledby="applications-title">
+<div class="heading">
+  <h1 class="with-icon" id="applications-title">{{ icon({'favorites': 'favorite', 'expiring': 'clock', 'expired': 'expired'}.get(view, 'applications')) }}<span>{{ title }}</span></h1>
+  {% if not view %}
+  <a class="button with-icon" href="{{ url_for('new_application') }}">{{ icon("plus") }}<span>New Application</span></a>
+  {% endif %}
+</div>
 <form method="get" class="filters">
-<label>Search<input name="q" type="search" placeholder="Company or role" value="{{ query }}"></label>
-<label>Status<select name="status"><option value="">All statuses</option>
+{% if view %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+<label><span class="with-icon">{{ icon("filter") }}Status</span><select name="status" onchange="this.form.requestSubmit()"><option value="">All statuses</option>
 {% for choice in statuses %}<option {% if choice == status %}selected{% endif %}>{{ choice }}</option>{% endfor %}</select></label>
-<button>Filter</button>{% if query or status %}<a href="{{ url_for('applications') }}">Clear filters</a>{% endif %}
+<label class="search-filter"><span class="with-icon">{{ icon("search") }}Search</span><input name="q" type="search" placeholder="Company or role" value="{{ query }}"></label>
+{% if query or status %}<a href="{{ url_for('applications', view=view) }}" class="with-icon">{{ icon("reset") }}<span>Clear filters</span></a>{% endif %}
 </form>
 {% if rows %}
-<div class="scroll"><table>
-<thead><tr><th>Company</th><th>Role</th><th>Status</th><th>Applied</th><th>Follow-up</th></tr></thead>
-<tbody>{% for row in rows %}
-<tr><td><a href="{{ url_for('edit_application', application_id=row.id) }}">{{ row.company }}</a></td><td>{{ row.role }}</td><td><span class="badge">{{ row.status }}</span></td><td>{{ row.applied_on or '—' }}</td><td>{{ row.follow_up_on or '—' }}</td></tr>
-{% endfor %}</tbody></table></div>
-{% elif query or status %}<p>No applications match your filters.</p>{% else %}<p>No applications yet. Add your first posting to get started.</p>{% endif %}
+<div class="scroll"><table role="table" aria-labelledby="applications-title">
+<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Status</th><th role="columnheader" scope="col">Company</th><th role="columnheader" scope="col">Role</th><th role="columnheader" scope="col">Location</th><th role="columnheader" scope="col">Deadline</th><th role="columnheader" scope="col">Salary</th><th role="columnheader" scope="col">Listing</th></tr></thead>
+<tbody role="rowgroup">
+{% for row in rows %}
+<tr role="row">
+  <td role="cell"><span class="cell-label" aria-hidden="true">Status</span><span><span class="badge" style="--status-color: var(--{{ row.status|lower }})">{{ row.status }}</span></span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Company</span><span title="{{ row.company }}"><a href="{{ url_for('edit_application', application_id=row.id) }}">{{ row.company }}</a></span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Role</span><span title="{{ row.role }}">{{ row.role }}</span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Location</span><span title="{{ row.location or '' }}">{{ row.location or '—' }}</span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Deadline</span><span title="{{ row.expires_on|display_date if row.expires_on else '' }}">{% if row.expires_on %}<time datetime="{{ row.expires_on }}">{{ row.expires_on|display_date }}</time>{% else %}—{% endif %}</span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Salary</span><span>{% if row.hourly_salary == 'Not Listed' %}Not Listed{% elif row.hourly_salary is not none %}${{ row.hourly_salary }}/hr{% else %}—{% endif %}</span></td>
+  <td role="cell"><span class="cell-label" aria-hidden="true">Listing</span><span>{% if row.posting_url %}<a href="{{ row.posting_url }}" class="with-icon listing-link"><span>View listing</span>{{ icon("external") }}</a>{% else %}—{% endif %}</span></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% elif query or status %}<p>No applications match your filters.</p>{% elif view == 'favorites' %}<p>No favorites yet. Mark an application as a favorite in its form.</p>
+{% elif view == 'expired' %}<p>No postings have passed their expiration date.</p>
+{% elif view == 'expiring' %}<p>No application deadlines in the next week.</p>
+{% else %}<p>No applications yet. Add your first posting to get started.</p>{% endif %}
+{% if page_count > 1 %}
+<nav class="pagination" aria-label="Application pages">
+  {% if page > 1 %}
+  <a class="button with-icon" aria-label="Previous page" href="{{ url_for('applications', page=page-1, view=view, q=query, status=status) }}">{{ icon("left") }}</a>
+  {% endif %}
+  <span>Page {{ page }} of {{ page_count }}</span>
+  {% if page < page_count %}
+  <a class="button with-icon" aria-label="Next page" href="{{ url_for('applications', page=page+1, view=view, q=query, status=status) }}">{{ icon("right") }}</a>
+  {% endif %}
+</nav>
+{% endif %}
+</section>
 {% endblock %}

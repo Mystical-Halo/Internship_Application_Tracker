@@ -1,13 +1,49 @@
+{% from "icons.html" import icon %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>{{ title|default('Applications') }} · Internship Tracker</title>
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
-<header><strong>Internship Tracker</strong><nav><a href="{{ url_for('applications') }}">Applications</a> <a href="{{ url_for('dashboard') }}">Dashboard</a></nav></header>
+<header>
+  <a class="brand" href="{{ url_for('applications') }}"><span class="brand-mark" aria-hidden="true"></span>Internship Tracker</a>
+  <button type="button" class="theme-toggle" hidden>
+    <span class="theme-option with-icon">{{ icon('sun') }}<span>Light mode</span></span>
+    <span class="theme-option with-icon">{{ icon('moon') }}<span>Dark mode</span></span>
+  </button>
+</header>
+<div class="workspace">
+<aside>
+  {% set active = (view or "applications") if request.endpoint == "applications" else request.endpoint %}
+  <nav class="actions" aria-label="Application shortcuts">
+    <a href="{{ url_for('applications') }}"{% if active == "applications" %} aria-current="page"{% endif %} class="with-icon">{{ icon('applications') }}<span>Applications</span></a>
+    <a href="{{ url_for('applications', view='favorites') }}"{% if active == "favorites" %} aria-current="page"{% endif %} class="with-icon">{{ icon('favorite') }}<span>View Favorites</span></a>
+    <a href="{{ url_for('applications', view='expiring') }}"{% if active == "expiring" %} aria-current="page"{% endif %} class="with-icon">{{ icon('clock') }}<span>Expiring Soon</span></a>
+    <a href="{{ url_for('applications', view='expired') }}"{% if active == "expired" %} aria-current="page"{% endif %} class="with-icon">{{ icon('expired') }}<span>Expired</span></a>
+  </nav>
+  <figure aria-label="Application status breakdown">
+    <div class="ring">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        {% for segment in segments %}
+        <circle cx="50" cy="50" r="45" pathLength="100" transform="rotate(-90 50 50)"
+                style="stroke: var(--chart-{{ segment.status }}, var(--{{ segment.status }}))" stroke-width="{{ segment.width }}"
+                {% if segments|length > 1 %}stroke-dasharray="{{ segment.length }} 100" stroke-dashoffset="{{ segment.offset }}"{% endif %} />
+        {% else %}
+        <circle cx="50" cy="50" r="45" stroke="var(--line)" stroke-width="8" />
+        {% endfor %}
+      </svg>
+      <div class="ring-total"><strong>{{ total }}</strong><small>Applications</small></div>
+    </div>
+    <figcaption>{% for status, count in counts.items() %}
+      <span class="chart-status" style="--status-color: var(--{{ status|lower }})">{{ status }} <strong>{{ count }}</strong></span>
+    {% endfor %}</figcaption>
+  </figure>
+</aside>
 <main>{% block content %}{% endblock %}</main>
+</div>
 </body>
 </html>

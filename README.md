@@ -1,6 +1,6 @@
 # Internship Application Tracker
 
-A local, single-user Flask app for tracking Summer 2027 internship applications. Save a posting, update its status and notes, and open the dashboard to see who needs a follow-up.
+A local, single-user Flask app for tracking internship applications. Save a posting, update its status and notes, and open Expiring Soon to see which deadlines are coming up.
 
 ![Applications list showing four fictional internship postings](docs/applications.png)
 
@@ -20,10 +20,10 @@ Open http://127.0.0.1:5000. In a fresh terminal, activate the environment again 
 
 ## Track an application
 
-1. Select **Add application** and enter a company and role. A saved posting can have blank dates.
-2. Select the company from the list to edit it. After applying, choose **Applied**, enter the application date, and optionally schedule a follow-up.
-3. Search by company or role and filter by status. Open **Dashboard** for counts and follow-ups due today or earlier on Applied or Interviewing records.
-4. Select a due application to reschedule or clear its follow-up. Choose **Withdrawn** to keep its history, or use **Delete application** and confirm to remove it.
+1. Select **+ New Application** and complete the application details. You can leave the application date blank until you apply. Enter **Not Listed** if the posting gives no hourly rate.
+2. Select a company from the list to edit its application, including the status and dates.
+3. Search by company or role and filter by status. Open **Expiring Soon** for posting deadlines from today through the next seven days.
+4. Choose **Withdrawn** to keep its history, or use **Delete application** and confirm to remove it.
 
 ## Test
 
