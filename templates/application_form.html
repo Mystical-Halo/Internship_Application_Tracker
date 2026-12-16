@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if errors %}<ul role="alert">{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+<form method="post" class="editor">
+  {% for field, label, type in [
+    ('company','Company','text'), ('role','Role','text'), ('location','Location','text'),
+    ('posting_url','Posting URL','url'), ('applied_on','Application date','date'),
+    ('follow_up_on','Follow-up date','date')] %}
+    <label>{{ label }}{% if field in ('company','role') %} (required){% endif %}
+      <input type="{{ type }}" name="{{ field }}" value="{{ values[field] or '' }}" {% if field in ('company','role') %}required{% endif %}>
+    </label>
+  {% endfor %}
+  <label>Status<select name="status">{% for status in statuses %}<option {% if values.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></label>
+  <label class="wide">Notes<textarea name="notes" rows="5">{{ values.notes or '' }}</textarea></label>
+  <div class="wide"><button>Save application</button> <a href="{{ url_for('applications') }}">Cancel</a></div>
+</form>
+{% endblock %}

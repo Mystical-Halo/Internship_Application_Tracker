@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="heading"><h1>Applications</h1><a class="button" href="{{ url_for('new_application') }}">Add application</a></div>
+{% if rows %}
+<div class="scroll"><table>
+<thead><tr><th>Company</th><th>Role</th><th>Status</th><th>Applied</th><th>Follow-up</th></tr></thead>
+<tbody>{% for row in rows %}
+<tr><td>{{ row.company }}</td><td>{{ row.role }}</td><td><span class="badge">{{ row.status }}</span></td><td>{{ row.applied_on or '—' }}</td><td>{{ row.follow_up_on or '—' }}</td></tr>
+{% endfor %}</tbody></table></div>
+{% else %}<p>No applications yet. Add your first posting to get started.</p>{% endif %}
+{% endblock %}
