@@ -56,3 +56,14 @@ def test_edit_and_delete(client):
     for action in ("edit", "delete"):
         for method in (client.get, client.post):
             assert method(f"/applications/1/{action}").status_code == 404
+
+
+def test_filters(client):
+    submit(client, company="Texas Labs")
+    submit(client, company="West Works", role="Texas Intern", status="Applied")
+    submit(client, company="East Works", status="Applied")
+    both = client.get("/applications?q=texas").data
+    assert b"Texas Labs" in both and b"West Works" in both and b"East Works" not in both
+    one = client.get("/applications?q=texas&status=Applied").data
+    assert b"West Works" in one and b"Texas Labs" not in one and b"East Works" not in one
+    assert b"No applications match" in client.get("/applications?q=absent").data

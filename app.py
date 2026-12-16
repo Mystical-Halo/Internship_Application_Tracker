@@ -48,8 +48,22 @@ def home():
 
 @app.get("/applications")
 def applications():
-    rows = db.get_db().execute("SELECT * FROM applications ORDER BY created_at DESC, id DESC")
-    return render_template("applications.html", rows=rows.fetchall())
+    query = request.args.get("q", "").strip()
+    status = request.args.get("status", "")
+    conditions = []
+    params = []
+    if query:
+        pattern = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+        conditions.append("(company LIKE ? ESCAPE '!' OR role LIKE ? ESCAPE '!')")
+        params.extend((pattern, pattern))
+    if status:
+        conditions.append("status = ?")
+        params.append(status)
+    sql = "SELECT * FROM applications"
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    rows = db.get_db().execute(sql + " ORDER BY created_at DESC, id DESC", params).fetchall()
+    return render_template("applications.html", rows=rows, query=query, status=status, statuses=STATUSES)
 
 
 @app.route("/applications/new", methods=["GET", "POST"])
