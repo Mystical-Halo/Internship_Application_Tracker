@@ -2,7 +2,7 @@
 
 A single-user Flask app for tracking internship applications, deadlines, interviews, and offers.
 
-![Light-mode tracker with fictional listings, deadline highlights, the status chart, and five navigation tabs](docs/applications.png)
+![Light-mode tracker with fictional listings, favorite stars, deadline highlights, and the status chart](docs/applications.png)
 
 ## What you can do
 
@@ -15,6 +15,8 @@ A single-user Flask app for tracking internship applications, deadlines, intervi
 | **Offers Received** | Applications marked **Offer**, newest offer first. Older offers without a recorded date have an **Add date** link. |
 
 Search by company or role. Filter by status, saved role names, or work arrangement where available. Use the column arrows to change the sort order, or the **Sort by** menu on phones. Each page shows up to ten listings. The desktop table adjusts column widths when sorting or filtering so long values are easier to read.
+
+Switching tabs, changing pages, and applying filters update the list in place. The header and theme stay visible, and your browser’s Back and Forward buttons let you revisit previous lists and filter settings.
 
 The sidebar chart shows the total and counts by status. The app opens in **Light mode**, and your browser remembers any theme change. The deadline key shows yellow for 8–14 days left, orange for 0–7 days, and red for past deadlines on Saved postings without an application date.
 

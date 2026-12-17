@@ -168,7 +168,6 @@
 </nav>
 {% endif %}
 </section>
-{% if rows and expanded %}
 <script src="{{ url_for('static', filename='table-columns.js') }}" defer></script>
-{% endif %}
+<script src="{{ url_for('static', filename='applications-navigation.js') }}" defer></script>
 {% endblock %}
