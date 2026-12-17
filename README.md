@@ -1,18 +1,22 @@
 # Internship Application Tracker
 
-A single-user Flask app for keeping internship applications in one place. Save job postings, track your progress, and see which deadlines are coming up.
+A single-user Flask app for tracking internship applications, deadlines, interviews, and offers.
 
-![Light-mode Applications page showing fictional internship listings, status badges, and the application breakdown chart](docs/applications.png)
+![Light-mode tracker with fictional listings, deadline highlights, the status chart, and five navigation tabs](docs/applications.png)
 
 ## What you can do
 
-- Add, edit, and delete applications. Each record holds the company, role, location, work arrangement, listing link, deadline, hourly pay, status, and notes.
-- Search by company or role and filter by status, saved role names, or work arrangement. Use the column controls to sort by status, company, deadline, or salary. On phones, use the sort menu. Applications and Favorites default to company A–Z. Expiring Soon defaults to earliest deadline first. Upcoming Interviews shows the next interview first, and Offers Received shows the newest offer first. Each page shows up to ten listings.
-- When you filter or sort by a column, the desktop table gives that column more room and wraps long values.
-- Open **Expiring Soon** to see expired Saved postings and unapplied Saved postings due within fourteen days. Expired rows have a trash icon for deleting the posting after confirmation.
-- See the total application count and the count for each status in the sidebar. The app opens in Light mode by default. Switch themes from the header and the browser remembers your choice.
-- Save a listing as **Interviewing** to record its required interview date and time. Use the tracker host’s local timezone. Save it as **Offer** to record the required date you received the offer.
-- Saved postings without an application date show yellow deadlines when due in eight to fourteen days, orange when due within seven days, and red after the deadline passes.
+| Tab | What it shows |
+| --- | --- |
+| **Applications** | All listings, sorted by company A–Z. Add a listing or click its company name to edit it. |
+| **View Favorites** | Checked listings, sorted by company A–Z. Toggle the **Favorite** checkbox directly in the table. |
+| **Expiring Soon** | Expired Saved postings and unapplied Saved postings due from today through the next 14 days, earliest deadline first. The trash icon appears on expired rows and opens a confirmation. |
+| **Upcoming Interviews** | Applications marked **Interviewing** with a scheduled date and time that has yet to pass, next interview first. |
+| **Offers Received** | Applications marked **Offer**, newest offer first. Older offers without a recorded date have an **Add date** link. |
+
+Search by company or role. Filter by status, saved role names, or work arrangement where available. Use the column arrows to change the sort order, or the **Sort by** menu on phones. Each page shows up to ten listings. The desktop table adjusts column widths when sorting or filtering so long values are easier to read.
+
+The sidebar chart shows the total and counts by status. The app opens in **Light mode**, and your browser remembers any theme change. The deadline key shows yellow for 8–14 days left, orange for 0–7 days, and red for past deadlines on Saved postings without an application date.
 
 ## Run locally
 
@@ -30,13 +34,14 @@ Open [the tracker on port 5050](http://127.0.0.1:5050). In a new terminal, activ
 
 On Windows, create the environment with `py -m venv .venv` and activate it from PowerShell with `.\.venv\Scripts\Activate.ps1`. Then run the same install, database, and server commands.
 
-The app starts with an empty database at `instance/tracker.sqlite3`. Listings persist across server restarts. Git ignores the entire `instance/` directory, so each clone starts with its own data. Run `init-db` after updating an older checkout to add any missing database columns.
+A new installation starts with an empty database at `instance/tracker.sqlite3`. Listings persist across server restarts, and Git excludes the entire `instance/` directory. If you’re updating an older checkout, run `init-db` before starting Flask to add the interview and offer fields while keeping your existing listings.
 
 ## Track an application
 
-1. On **Applications**, select **New Application**. Enter the posting details and notes. Choose **Saved** for a posting you haven’t applied to yet. You can leave **Application date** blank and enter **Not Listed** if the posting gives no hourly rate.
-2. Select the company name to edit the record and update its status. Check or uncheck **Favorite** directly in the table to add or remove it from **View Favorites**.
-3. Choose **Withdrawn** to keep an application in your history, or use **Delete application** to remove it.
+1. On **Applications**, select **New Application**. Enter the company, role, location, work arrangement, listing URL, deadline, hourly pay, status, and notes. Choose **Saved** for a posting you haven’t applied to yet. **Application date** is optional. Enter **Not Listed** if the posting gives no hourly rate.
+2. Select the company name to edit the record. When you choose **Interviewing**, pick the interview date in the calendar and set the hour, minute, and AM or PM in the time picker. Use the timezone of the computer running the tracker. Both selections are required to save.
+3. When you choose **Offer**, select the date you received it. You can then find it in **Offers Received**.
+4. Choose **Withdrawn** to keep a record in your history, or use **Delete application** to remove it after confirming.
 
 ## Open it on another device
 
