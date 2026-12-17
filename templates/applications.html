@@ -132,9 +132,10 @@
     <span class="cell-label" aria-hidden="true">Favorite</span>
     <form method="post" class="favorite-form"
           action="{{ url_for('set_favorite', application_id=row.id, view=view, q=query, status=status, work_mode=work_mode, role=role_filter, page=page, **sort_args) }}">
-      <label class="favorite-toggle">
+      <label class="favorite-toggle" title="{{ 'Remove from favorites' if row.favorite else 'Add to favorites' }}">
         <input type="checkbox" name="favorite" aria-label="Favorite {{ row.company }} · {{ row.role }}"
                {% if row.favorite %}checked{% endif %} onchange="this.form.requestSubmit()">
+        {{ icon("favorite") }}
       </label>
       <noscript><button type="submit">Save favorite</button></noscript>
     </form>
@@ -150,7 +151,7 @@
 </tr>
 {% endfor %}
 </tbody></table></div>
-{% elif query or status or work_mode or role_filter %}<p>No applications match your filters.</p>{% elif view == 'favorites' %}<p>No favorites yet. Mark an application as a favorite in its form.</p>
+{% elif query or status or work_mode or role_filter %}<p>No applications match your filters.</p>{% elif view == 'favorites' %}<p>No favorites yet. Select the star beside a listing to add it here.</p>
 {% elif view == 'expiring' %}<p>No saved postings have expired or are due in the next two weeks.</p>
 {% elif view == 'interviews' %}<p>No upcoming interviews. Add the date and time when you save an application as Interviewing.</p>
 {% elif view == 'offers' %}<p>No offers received yet.</p>

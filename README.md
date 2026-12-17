@@ -9,7 +9,7 @@ A single-user Flask app for tracking internship applications, deadlines, intervi
 | Tab | What it shows |
 | --- | --- |
 | **Applications** | All listings, sorted by company A–Z. Add a listing or click its company name to edit it. |
-| **View Favorites** | Checked listings, sorted by company A–Z. Toggle the **Favorite** checkbox directly in the table. |
+| **View Favorites** | Starred listings, sorted by company A–Z. Toggle the **Favorite** star directly in the table. |
 | **Expiring Soon** | Expired Saved postings and unapplied Saved postings due from today through the next 14 days, earliest deadline first. The trash icon appears on expired rows and opens a confirmation. |
 | **Upcoming Interviews** | Applications marked **Interviewing** with a scheduled date and time that has yet to pass, next interview first. |
 | **Offers Received** | Applications marked **Offer**, newest offer first. Older offers without a recorded date have an **Add date** link. |

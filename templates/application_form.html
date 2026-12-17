@@ -77,7 +77,10 @@
     {{ field_error("notes") }}
   </label>
   <div class="wide editor-footer">
-    <label class="check"><input type="checkbox" name="favorite" {% if values.favorite %}checked{% endif %}>{{ icon("favorite") }}Favorite</label>
+    <label class="favorite-toggle editor-favorite">
+      <input type="checkbox" name="favorite" {% if values.favorite %}checked{% endif %}>
+      {{ icon("favorite") }}<span>Favorite</span>
+    </label>
     <div class="editor-actions">
       <button class="with-icon">{{ icon("save") }}<span>Save application</span></button>
       <a href="{{ url_for('applications') }}" class="with-icon">{{ icon("close") }}<span>Cancel</span></a>
