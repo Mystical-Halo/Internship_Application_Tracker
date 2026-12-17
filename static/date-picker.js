@@ -16,11 +16,29 @@ function dateValue(date) {
 
 function updateTrigger(field, button) {
   const value = field.value;
-  const label = field.name === "applied_on" ? "Application date" : "Deadline";
-  const display = value ? dateLabel.format(new Date(value + "T12:00:00")) : "Enter " + label.toLowerCase();
+  const label = button.dataset.dateLabel;
+  const display = value ? dateLabel.format(new Date(value + "T12:00:00"))
+    : button.dataset.datePrompt || "Enter " + label.toLowerCase();
   button.querySelector(".date-trigger-label").textContent = display;
   button.setAttribute("aria-label", label + ": " + display);
 }
+
+const statusSelect = document.querySelector(".editor select[name=status]");
+const statusFields = document.querySelectorAll(".editor [data-status-for]");
+
+function updateStatusFields() {
+  for (const field of statusFields) {
+    const active = field.dataset.statusFor === statusSelect.value;
+    field.hidden = !active;
+    for (const value of field.querySelectorAll("input")) {
+      value.disabled = !active;
+      value.required = active;
+    }
+  }
+}
+
+statusSelect.addEventListener("change", updateStatusFields);
+updateStatusFields();
 
 function selectDate(value) {
   input.value = value;

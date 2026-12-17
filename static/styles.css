@@ -137,6 +137,25 @@ input, select, textarea {
   gap: .6rem;
 }
 .location-group label { min-width: 0; }
+.status-group { display: grid; gap: .6rem; }
+.status-group:has([data-status-for]:not([hidden])) { grid-template-columns: minmax(0, .8fr) minmax(0, 1.25fr); }
+.status-group label { min-width: 0; align-content: start; }
+.status-group [hidden] { display: none; }
+.status-group .date-trigger { overflow-wrap: anywhere; }
+.status-group:has(.interview-fields:not([hidden])) {
+  grid-template-columns: minmax(0, .65fr) minmax(0, 1.6fr);
+}
+.interview-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: .4rem;
+}
+.editor .interview-fields .date-trigger {
+  gap: .25rem;
+  padding-inline: .45rem;
+  font-size: .85rem;
+}
+
 .editor input:not([type="checkbox"]), .editor select, .editor .date-trigger { min-height: 2.8rem; }
 .wide { grid-column: 1/-1; }
 .editor button { margin-right: .6rem; }
@@ -405,6 +424,23 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1;
 .calendar-days button[aria-current="date"] { border-color: var(--accent); }
 .calendar-days button[aria-pressed="true"] { background: var(--action); color: var(--action-ink); }
 .calendar-footer { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.time-picker h2 { margin: 0 0 .7rem; }
+.time-preview {
+  display: block;
+  padding: .65rem;
+  margin-bottom: .9rem;
+  border-radius: .55rem;
+  background: var(--accent-surface);
+  color: var(--accent);
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.time-picker-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.time-picker .calendar-footer { flex-wrap: wrap; }
+.time-picker button.time-picker-save { background: var(--action); color: var(--action-ink); border-color: var(--action); }
+.time-picker button.time-picker-save:hover { background: var(--accent-hover); }
 
 .cell-label { display: none; }
 
@@ -476,14 +512,19 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1;
   .applications-card th:nth-child(6) { width: 8.5%; }
   .applications-card th:nth-child(7) { width: var(--listing-width); }
   .applications-card th:nth-child(8) { width: var(--favorite-width); }
-  .applications-card .expired-table th:nth-child(2) { width: calc(var(--company-width) - 1.5%); }
-  .applications-card .expired-table th:nth-child(3) { width: calc(var(--role-width) - 2%); }
-  .applications-card .expired-table th:nth-child(4) { width: calc(var(--location-width) - 1.5%); }
-  .applications-card .expired-table th:nth-child(9) { width: 5%; }
+  .applications-card .expiring-table th:nth-child(2) { width: calc(var(--company-width) - 1.5%); }
+  .applications-card .expiring-table th:nth-child(3) { width: calc(var(--role-width) - 2%); }
+  .applications-card .expiring-table th:nth-child(4) { width: calc(var(--location-width) - 1.5%); }
+  .applications-card .expiring-table th:nth-child(9) { width: 5%; }
+  .applications-card .scheduled-table th:nth-child(1) { width: 11.5%; }
+  .applications-card .scheduled-table th:nth-child(2) { width: calc(var(--company-width) - 2.5%); }
+  .applications-card .scheduled-table th:nth-child(3) { width: calc(var(--role-width) - 2.5%); }
+  .applications-card .scheduled-table th:nth-child(4) { width: calc(var(--location-width) - 2.5%); }
+  .applications-card .scheduled-table th:nth-child(5) { width: 23.5%; }
   .applications-card :is(td, th) { padding: var(--row-padding) clamp(.25rem, .7vw, .8rem); }
   .applications-card :is(td, th):nth-child(n+6) { padding-inline: clamp(.25rem, .4vw, .5rem); }
   .applications-card th.favorite-heading { padding-inline: .125rem; overflow: hidden; text-overflow: ellipsis; }
-  .applications-card .expired-table .row-actions { padding-inline: 0; text-align: center; }
+  .applications-card .expiring-table .row-actions { padding-inline: 0; text-align: center; }
   .applications-card td { font-size: clamp(.8rem, 1.7dvh, 1rem); }
   .applications-card td > span:not(.cell-label) {
     display: block;
@@ -501,6 +542,11 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1;
     white-space: normal;
   }
   .applications-card [data-adaptive-columns]:not(.measuring-columns) td[data-expand] time { white-space: normal; }
+  .applications-card td .event-date {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .applications-card .event-date time { white-space: inherit; }
   .applications-card .listing-link { gap: .25em; }
   .applications-card .badge { font-size: .9em; padding: .15rem .45rem; }
   .full-page .scroll { flex: 1; }
@@ -552,6 +598,9 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1;
 @media (min-width: 44.01rem) and (max-height: 43.75rem) {
   .full-page td { padding-block: .13rem; }
   .favorite-toggle { height: 1.45rem; }
+  .actions { gap: .25rem; }
+  .actions a { padding-block: .25rem; }
+  .ring { width: min(clamp(6.5rem, 20dvh, 13rem), 100%); }
   .application-editor .editor { gap: .45rem .75rem; }
   .application-editor > p { margin: .4rem 0 .55rem; }
   .application-editor textarea { height: 3.25rem; min-height: 3rem; }
@@ -582,7 +631,7 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1;
   .chart-status { font-size: .82rem; padding: .25rem .65rem; }
   .heading { gap: .9rem; }
   .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .deadline-filters { grid-template-columns: minmax(0, 1fr); }
+  .single-filter { grid-template-columns: minmax(0, 1fr); }
   .filters input, .filters select { min-height: 2.75rem; }
   .applications-card .scroll { overflow: visible; }
   .applications-card table, .applications-card tbody { display: block; }
@@ -614,7 +663,8 @@ input::placeholder, textarea::placeholder { color: var(--secondary); opacity: 1;
 }
 
 @media (max-width: 25rem) {
-  .location-group { grid-template-columns: minmax(0, 1fr); }
+  .location-group, .status-group:has([data-status-for]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .status-group:has(.interview-fields:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
   header { padding-inline: .75rem; }
   .theme-toggle { padding-inline: .55rem; font-size: .88rem; }
   .workspace { padding: .65rem; }

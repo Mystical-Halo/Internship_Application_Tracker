@@ -7,10 +7,11 @@ A single-user Flask app for keeping internship applications in one place. Save j
 ## What you can do
 
 - Add, edit, and delete applications. Each record holds the company, role, location, work arrangement, listing link, deadline, hourly pay, status, and notes.
-- Search by company or role and filter by status, saved role names, or work arrangement. Use the column controls to sort by status, company, deadline, or salary. On phones, use the sort menu. Applications and Favorites default to company A–Z. Expiring Soon and Expired default to earliest deadline first. Each page shows up to ten listings.
+- Search by company or role and filter by status, saved role names, or work arrangement. Use the column controls to sort by status, company, deadline, or salary. On phones, use the sort menu. Applications and Favorites default to company A–Z. Expiring Soon defaults to earliest deadline first. Upcoming Interviews shows the next interview first, and Offers Received shows the newest offer first. Each page shows up to ten listings.
 - When you filter or sort by a column, the desktop table gives that column more room and wraps long values.
-- Open **Expiring Soon** to see Saved postings with no application date and deadlines from today through fourteen days from now, earliest first. **Expired** shows Saved postings whose deadlines have passed. Use the trash icon on that tab to delete a posting after confirming.
+- Open **Expiring Soon** to see expired Saved postings and unapplied Saved postings due within fourteen days. Expired rows have a trash icon for deleting the posting after confirmation.
 - See the total application count and the count for each status in the sidebar. The app opens in Light mode by default. Switch themes from the header and the browser remembers your choice.
+- Save a listing as **Interviewing** to record its required interview date and time. Use the tracker host’s local timezone. Save it as **Offer** to record the required date you received the offer.
 - Saved postings without an application date show yellow deadlines when due in eight to fourteen days, orange when due within seven days, and red after the deadline passes.
 
 ## Run locally

@@ -23,7 +23,8 @@
     <a href="{{ url_for('applications') }}"{% if active == "applications" %} aria-current="page"{% endif %} class="with-icon">{{ icon('applications') }}<span>Applications</span></a>
     <a href="{{ url_for('applications', view='favorites') }}"{% if active == "favorites" %} aria-current="page"{% endif %} class="with-icon">{{ icon('favorite') }}<span>View Favorites</span></a>
     <a href="{{ url_for('applications', view='expiring') }}"{% if active == "expiring" %} aria-current="page"{% endif %} class="with-icon">{{ icon('clock') }}<span>Expiring Soon</span></a>
-    <a href="{{ url_for('applications', view='expired') }}"{% if active == "expired" %} aria-current="page"{% endif %} class="with-icon">{{ icon('expired') }}<span>Expired</span></a>
+    <a href="{{ url_for('applications', view='interviews') }}"{% if active == "interviews" %} aria-current="page"{% endif %} class="with-icon">{{ icon('calendar') }}<span>Upcoming Interviews</span></a>
+    <a href="{{ url_for('applications', view='offers') }}"{% if active == "offers" %} aria-current="page"{% endif %} class="with-icon">{{ icon('award') }}<span>Offers Received</span></a>
   </nav>
   <figure aria-label="Application status breakdown">
     <div class="ring">

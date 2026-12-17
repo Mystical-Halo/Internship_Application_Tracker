@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from math import tau
 import re
@@ -14,7 +14,7 @@ db.init_app(app)
 STATUSES = ("Saved", "Applied", "Interviewing", "Offer", "Rejected", "Withdrawn")
 FIELDS = (
     "company", "role", "location", "posting_url", "status", "applied_on",
-    "notes", "expires_on", "hourly_salary", "work_mode",
+    "notes", "expires_on", "hourly_salary", "work_mode", "interview_at", "offer_received_on",
 )
 SORT_COLUMNS = {
     "status": "status COLLATE NOCASE",
@@ -28,6 +28,13 @@ SORT_COLUMNS = {
 def display_date(value):
     parsed = date.fromisoformat(value)
     return f"{parsed:%B} {parsed.day}, {parsed.year}"
+
+
+@app.template_filter("display_datetime")
+def display_datetime(value):
+    parsed = datetime.fromisoformat(value)
+    time = f"{parsed.hour % 12 or 12}:{parsed.minute:02d} {'AM' if parsed.hour < 12 else 'PM'}"
+    return f"{display_date(parsed.date().isoformat())} · {time}"
 
 
 @app.template_filter("work_mode_label")
@@ -57,6 +64,31 @@ def read_form():
             errors[field] = f"{label} is required."
     if values["status"] not in STATUSES:
         errors["status"] = "Select a listed status."
+    if values["status"] == "Interviewing":
+        if "interview_date" in request.form or "interview_time" in request.form:
+            values["interview_date"] = request.form.get("interview_date", "").strip()
+            values["interview_time"] = request.form.get("interview_time", "").strip()
+            values["interview_at"] = (
+                f"{values['interview_date']}T{values['interview_time']}"
+                if values["interview_date"] and values["interview_time"] else ""
+            )
+        interview = values["interview_at"]
+        if not interview:
+            errors["interview_at"] = "Enter the interview date and time."
+        else:
+            try:
+                parsed = datetime.fromisoformat(interview)
+                if parsed.isoformat(timespec="minutes") != interview:
+                    raise ValueError
+            except ValueError:
+                errors["interview_at"] = "Enter a valid interview date and time."
+    else:
+        values["interview_at"] = ""
+    if values["status"] == "Offer":
+        if not values["offer_received_on"]:
+            errors["offer_received_on"] = "Enter the date you received the offer."
+    else:
+        values["offer_received_on"] = ""
     if values["work_mode"] not in db.WORK_MODES:
         errors["work_mode"] = "Select On site, Hybrid, or Remote."
     salary = values["hourly_salary"]
@@ -67,14 +99,15 @@ def read_form():
             values["hourly_salary"] = f"{Decimal(salary):.2f}"
         else:
             errors["hourly_salary"] = "Enter a non-negative hourly salary with up to two decimal places, or Not Listed."
-    for field in ("applied_on", "expires_on"):
+    date_labels = {"applied_on": "application date", "expires_on": "deadline",
+                   "offer_received_on": "offer received date"}
+    for field, label in date_labels.items():
         if values[field]:
             try:
                 parsed = date.fromisoformat(values[field])
                 if parsed.isoformat() != values[field]:
                     raise ValueError
             except ValueError:
-                label = {"applied_on": "application date", "expires_on": "deadline"}[field]
                 errors[field] = f"Enter a valid {label} (YYYY-MM-DD)."
     if values["posting_url"]:
         try:
@@ -98,12 +131,19 @@ def home():
 def applications():
     query = request.args.get("q", "").strip()
     view = request.args.get("view", "")
-    status = request.args.get("status", "") if view not in ("expired", "expiring") else ""
+    if view == "expired":
+        return redirect(url_for("applications", view="expiring", q=query,
+                                page=request.args.get("page"), sort=request.args.get("sort"),
+                                direction=request.args.get("direction"), work_mode=request.args.get("work_mode"),
+                                role=request.args.get("role")))
+    fixed_status = view in ("expiring", "interviews", "offers")
+    status = "" if fixed_status else request.args.get("status", "")
     work_mode = request.args.get("work_mode")
     if work_mode not in db.WORK_MODES:
         work_mode = None
     role_filter = request.args.get("role", "").strip() or None
-    today = date.today()
+    now = datetime.now()
+    today = now.date()
     today_iso = today.isoformat()
     week_end = (today + timedelta(days=7)).isoformat()
     highlight_end = (today + timedelta(days=14)).isoformat()
@@ -111,12 +151,15 @@ def applications():
     params = []
     if view == "favorites":
         conditions.append("favorite = 1")
-    elif view == "expired":
-        conditions.append("status = ? AND expires_on < ?")
-        params.extend(("Saved", today_iso))
     elif view == "expiring":
-        conditions.append("status = ? AND NULLIF(applied_on, '') IS NULL AND expires_on BETWEEN ? AND ?")
-        params.extend(("Saved", today_iso, highlight_end))
+        conditions.append("status = ? AND expires_on <= ? AND (expires_on < ? OR NULLIF(applied_on, '') IS NULL)")
+        params.extend(("Saved", highlight_end, today_iso))
+    elif view == "interviews":
+        conditions.append("status = ? AND interview_at >= ?")
+        params.extend(("Interviewing", now.isoformat(timespec="minutes")))
+    elif view == "offers":
+        conditions.append("status = ?")
+        params.append("Offer")
     if query:
         pattern = "%" + query.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         conditions.append("(company LIKE ? ESCAPE '!' OR role LIKE ? ESCAPE '!')")
@@ -141,17 +184,24 @@ def applications():
     count = connection.execute(sql.replace("SELECT *", "SELECT COUNT(*)", 1), params).fetchone()[0]
     page_count = max(1, (count + page_size - 1) // page_size)
     page = min(page_count, max(1, request.args.get("page", 1, type=int)))
-    default_sort = "deadline" if view in ("expiring", "expired") else "company"
+    sort_columns = SORT_COLUMNS.copy()
+    date_column = "deadline"
+    if view in ("interviews", "offers"):
+        date_column = "interview" if view == "interviews" else "offer"
+        sort_columns.pop("deadline")
+        sort_columns[date_column] = "interview_at" if view == "interviews" else "offer_received_on"
+    default_sort = date_column if fixed_status else "company"
+    default_direction = "desc" if view == "offers" else "asc"
     requested_sort = request.args.get("sort")
     sort_args = {}
-    if requested_sort in SORT_COLUMNS:
+    if requested_sort in sort_columns:
         sort_args = {
             "sort": requested_sort,
             "direction": "desc" if request.args.get("direction") == "desc" else "asc",
         }
     sort_column = sort_args.get("sort", default_sort)
-    direction = sort_args.get("direction", "asc")
-    sort_expression = SORT_COLUMNS[sort_column]
+    direction = sort_args.get("direction", default_direction)
+    sort_expression = sort_columns[sort_column]
     rows = connection.execute(
         f"{sql} ORDER BY ({sort_expression}) IS NULL, {sort_expression} {direction}, id LIMIT ? OFFSET ?",
         (*params, page_size, (page - 1) * page_size),
@@ -160,10 +210,11 @@ def applications():
                            status=status, statuses=STATUSES, page=page, page_count=page_count,
                            full_page=len(rows) == page_size, today_iso=today_iso,
                            highlight_end=highlight_end, week_end=week_end,
-                           columns=SORT_COLUMNS.keys(), sort_column=sort_column,
+                           columns=sort_columns.keys(), sort_column=sort_column,
                            direction=direction, sort_args=sort_args,
                            work_mode=work_mode, work_modes=db.WORK_MODES,
-                           role_filter=role_filter, roles=roles)
+                           role_filter=role_filter, roles=roles, date_column=date_column,
+                           fixed_status=fixed_status)
 
 
 @app.route("/applications/new", methods=["GET", "POST"])
@@ -213,13 +264,14 @@ def application_form(row=None):
                 connection.execute(
                     """INSERT INTO applications
                        (company, role, location, posting_url, status, applied_on,
-                        notes, expires_on, hourly_salary, work_mode, favorite)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", params)
+                        notes, expires_on, hourly_salary, work_mode, interview_at, offer_received_on, favorite)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", params)
             else:
                 connection.execute(
                     """UPDATE applications SET company=?, role=?, location=?, posting_url=?,
                        status=?, applied_on=?, notes=?, expires_on=?,
-                       hourly_salary=?, work_mode=?, favorite=? WHERE id=?""",
+                       hourly_salary=?, work_mode=?, interview_at=COALESCE(?, interview_at),
+                       offer_received_on=COALESCE(?, offer_received_on), favorite=? WHERE id=?""",
                     (*params, row["id"]))
             connection.commit()
             return redirect(url_for("applications"))
@@ -230,20 +282,24 @@ def application_form(row=None):
 
 @app.route("/applications/<int:application_id>/delete", methods=["GET", "POST"])
 def delete_application(application_id):
+    connection = db.get_db()
+    if request.method == "POST":
+        connection.execute("BEGIN IMMEDIATE")
     row = find_application(application_id)
-    expired_view = request.args.get("view") == "expired"
+    deadline_view = request.args.get("view") in ("expiring", "expired")
     list_url = url_for("applications")
-    if expired_view:
-        list_url = url_for("applications", view="expired", q=request.args.get("q", ""),
+    if deadline_view:
+        if row["status"] != "Saved" or not row["expires_on"] or row["expires_on"] >= date.today().isoformat():
+            abort(409, "Only expired saved listings can be deleted from Expiring Soon.")
+        list_url = url_for("applications", view="expiring", q=request.args.get("q", ""),
                            page=request.args.get("page", 1, type=int),
                            sort=request.args.get("sort"), direction=request.args.get("direction"),
                            work_mode=request.args.get("work_mode"), role=request.args.get("role"))
     if request.method == "POST":
-        connection = db.get_db()
         connection.execute("DELETE FROM applications WHERE id = ?", (application_id,))
         connection.commit()
         return redirect(list_url)
-    cancel_url = list_url if expired_view else url_for("edit_application", application_id=application_id)
+    cancel_url = list_url if deadline_view else url_for("edit_application", application_id=application_id)
     return render_template("confirm_delete.html", row=row, title="Delete application",
                            cancel_url=cancel_url)
 

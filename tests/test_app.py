@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -19,7 +19,7 @@ def application_data(company="North Works", role="Software Intern", status="Save
     data = dict(company=company, role=role, status=status, location="Austin",
                 posting_url="https://example.org/listing", applied_on="2026-12-01",
                 expires_on="2027-01-01", hourly_salary="Not Listed", notes="Research the team",
-                work_mode="Hybrid")
+                work_mode="Hybrid", interview_at="2027-01-05T10:30", offer_received_on="2026-12-01")
     data.update(extra)
     return data
 
@@ -95,8 +95,9 @@ def test_expiring_soon(client):
     page = client.get("/applications?view=expiring").get_data(as_text=True)
     assert '<span>Expiring Soon</span></h1>' in page
     assert 'aria-label="Deadline color key"' in page
-    assert page.index("Today Deadline") < page.index("Tomorrow Deadline") < page.index("End of Window")
-    assert "Outside Window" not in page and "Past Deadline" not in page and "No Deadline" not in page
+    assert (page.index("Past Deadline") < page.index("Today Deadline")
+            < page.index("Tomorrow Deadline") < page.index("End of Window"))
+    assert "Outside Window" not in page and "No Deadline" not in page
     assert "Already Applied" not in page and "Saved With Application Date" not in page
     assert '<select name="status"' not in page
     assert client.get("/dashboard").status_code == 404
@@ -106,7 +107,7 @@ def test_sidebar_views(client):
     yesterday = (date.today() - timedelta(days=1)).isoformat()
     submit(client, company="Past Posting", favorite="on", expires_on=yesterday)
     submit(client, company="Current Posting", status="Applied", expires_on=date.today().isoformat())
-    for view in ("favorites", "expired"):
+    for view in ("favorites", "expiring"):
         page = client.get("/applications", query_string={"view": view}).get_data(as_text=True)
         assert "<span>New Application</span>" not in page
         assert "Past Posting" in page and "Current Posting" not in page
@@ -115,29 +116,31 @@ def test_sidebar_views(client):
         assert "<strong>2</strong>" in page
 
 
-def test_expired_view_only_shows_saved_listings_and_supports_deletion(client):
+def test_expiring_soon_only_allows_deletion_of_expired_saved_listings(client):
     today = date.today()
     yesterday = (today - timedelta(days=1)).isoformat()
     submit(client, company="Expired saved posting", expires_on=yesterday)
-    submit(client, company="Saved posting due today", expires_on=today.isoformat())
+    submit(client, company="Saved posting due today", expires_on=today.isoformat(), applied_on="")
     for status in STATUSES:
         if status != "Saved":
             submit(client, company=f"Expired {status} posting", status=status, expires_on=yesterday)
 
-    expired_url = "/applications?view=expired&q=posting&page=1"
-    delete_url = "/applications/1/delete?view=expired&q=posting&page=1"
-    page = client.get(expired_url).get_data(as_text=True)
-    assert "Expired saved posting" in page and "Saved posting due today" not in page
+    list_url = "/applications?view=expiring&q=posting&page=1"
+    delete_url = "/applications/1/delete?view=expiring&q=posting&page=1"
+    page = client.get(list_url).get_data(as_text=True)
+    assert "Expired saved posting" in page and "Saved posting due today" in page
+    assert 'aria-label="Delete Saved posting due today application"' not in page
+    assert client.post("/applications/2/delete?view=expiring").status_code == 409
     assert all(f"Expired {status} posting" not in page for status in STATUSES if status != "Saved")
-    assert 'href="/applications/1/delete?view=expired&amp;q=posting&amp;page=1"' in page
+    assert 'href="/applications/1/delete?view=expiring&amp;q=posting&amp;page=1"' in page
     assert b'class="row-delete"' not in client.get("/applications").data
 
     confirm = client.get(delete_url)
     assert b"Expired saved posting" in confirm.data
-    assert b'href="/applications?view=expired&amp;q=posting&amp;page=1"' in confirm.data
-    assert b"Expired saved posting" in client.get(expired_url).data
+    assert b'href="/applications?view=expiring&amp;q=posting&amp;page=1"' in confirm.data
+    assert b"Expired saved posting" in client.get(list_url).data
     deleted = client.post(delete_url)
-    assert deleted.headers["Location"] == expired_url
+    assert deleted.headers["Location"] == list_url
     assert b"Expired saved posting" not in client.get("/applications").data
     assert b"Expired Applied posting" in client.get("/applications").data
 
@@ -227,11 +230,13 @@ def test_deadline_highlight_boundaries(client):
     assert f'<time datetime="{dated_deadline}">' in page
 
 
-def test_expired_defaults_to_earliest_deadline(client):
+def test_expiring_soon_defaults_to_earliest_deadline(client):
     today = date.today()
     submit(client, company="A Later Deadline", expires_on=(today - timedelta(days=1)).isoformat())
     submit(client, company="Z Earlier Deadline", expires_on=(today - timedelta(days=5)).isoformat())
-    page = client.get("/applications?view=expired").get_data(as_text=True)
+    redirect = client.get("/applications?view=expired")
+    assert redirect.status_code == 302 and redirect.headers["Location"].startswith("/applications?view=expiring")
+    page = client.get("/applications?view=expiring").get_data(as_text=True)
     assert page.index("Z Earlier Deadline") < page.index("A Later Deadline")
     assert 'aria-sort="ascending"' in page and 'aria-label="Sort by deadline descending"' in page
 
@@ -331,3 +336,75 @@ def test_work_arrangement_migrates_legacy_locations(tmp_path, monkeypatch):
         db.init_db()
         rows = connection.execute("SELECT location, work_mode FROM applications ORDER BY id")
         assert list(map(tuple, rows)) == list(zip(locations, ("Hybrid", "In office", "Remote", None)))
+
+
+@pytest.mark.parametrize("status, field, invalid, valid, required_message", [
+    ("Interviewing", "interview_at", "2027-01-05T25:00", "2027-01-05T10:30", "Enter the interview date and time."),
+    ("Offer", "offer_received_on", "2027-02-30", "2026-12-15", "Enter the date you received the offer."),
+])
+def test_status_change_requires_event_date(client, status, field, invalid, valid, required_message):
+    submit(client, status="Applied")
+    route = "/applications/1/edit"
+    for value in ("", invalid):
+        response = client.post(route, data=application_data(status=status, **{field: value}))
+        assert response.status_code == 200
+        assert f'id="{field}-error"'.encode() in response.data
+        if not value:
+            assert required_message.encode() in response.data
+
+    with app.app_context():
+        row = db.get_db().execute("SELECT * FROM applications WHERE id = 1").fetchone()
+        assert row["status"] == "Applied" and row[field] is None
+    assert client.post(route, data=application_data(status=status, **{field: valid})).status_code == 302
+    edit_page = client.get(route).data
+    for part in valid.split("T"):
+        assert f'value="{part}"'.encode() in edit_page
+    assert client.post(route, data=application_data(status="Applied", **{field: ""})).status_code == 302
+    with app.app_context():
+        row = db.get_db().execute("SELECT * FROM applications WHERE id = 1").fetchone()
+        assert row[field] == valid
+
+
+def test_interview_date_and_time_fields_save_as_one_timestamp(client):
+    route = "/applications/1/edit"
+    submit(client, status="Applied")
+    data = application_data(status="Interviewing", interview_date="2099-02-15", interview_time="")
+    incomplete = client.post(route, data=data)
+    assert b"Enter the interview date and time." in incomplete.data
+    assert b'name="interview_date" value="2099-02-15"' in incomplete.data
+    data["interview_time"] = "16:45"
+    assert client.post(route, data=data).status_code == 302
+    upcoming = client.get("/applications?view=interviews").data
+    assert b'datetime="2099-02-15T16:45"' in upcoming and b"4:45 PM" in upcoming
+
+
+def test_upcoming_interviews_sort_by_date_and_time(client):
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    for company, time in (
+        ("Later Interview", f"{tomorrow}T14:15"),
+        ("Earlier Interview", f"{tomorrow}T09:30"),
+        ("Past Interview", f"{yesterday}T11:00"),
+    ):
+        submit(client, company=company, status="Interviewing", interview_at=time)
+    submit(client, company="Applied Only", status="Applied")
+    page = client.get("/applications?view=interviews").get_data(as_text=True)
+    assert page.index("Earlier Interview") < page.index("Later Interview")
+    assert "Past Interview" not in page and "Applied Only" not in page
+    assert "9:30 AM" in page and "2:15 PM" in page
+    assert "Interview date and time" in page
+
+
+def test_offers_received_shows_newest_offer_first(client):
+    submit(client, company="Earlier Offer", status="Offer", offer_received_on="2026-11-01")
+    submit(client, company="Later Offer", status="Offer", offer_received_on="2026-12-01")
+    submit(client, company="Interview Only", status="Interviewing")
+    with app.app_context():
+        connection = db.get_db()
+        connection.execute("INSERT INTO applications (company, role, status) VALUES ('Older Undated Offer', 'Intern', 'Offer')")
+        connection.commit()
+
+    page = client.get("/applications?view=offers").get_data(as_text=True)
+    assert page.index("Later Offer") < page.index("Earlier Offer") < page.index("Older Undated Offer")
+    assert "December 1, 2026" in page and "November 1, 2026" in page
+    assert "Add date" in page and "Interview Only" not in page

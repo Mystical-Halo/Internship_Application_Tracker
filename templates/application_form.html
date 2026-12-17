@@ -6,6 +6,14 @@
 {% macro field_error(field) -%}
   {% if field in errors %}<span class="field-error" id="{{ field }}-error" role="alert">{{ errors[field] }}</span>{% endif %}
 {%- endmacro %}
+{% macro date_control(field, label, value, error_field, required=false, prompt='') -%}
+  <input type="date" name="{{ field }}" value="{{ value or '' }}"{% if required %} required{% endif %}
+    {% if error_field in errors %}aria-invalid="true" aria-describedby="{{ error_field }}-error"{% endif %}>
+  <button type="button" class="date-trigger" data-date-label="{{ label }}"{% if prompt %} data-date-prompt="{{ prompt }}"{% endif %}
+    hidden aria-haspopup="dialog"{% if error_field in errors %} aria-describedby="{{ error_field }}-error"{% endif %}>
+    <span class="date-trigger-label"></span>{{ icon("calendar") }}
+  </button>
+{%- endmacro %}
 <p>Application date is optional. You can add it after applying.</p>
 <form method="post" class="editor" novalidate>
   {% for field, label, type, hint in [
@@ -17,8 +25,11 @@
     ('expires_on','Deadline','date','')] %}
     {% if field == 'location' %}<div class="location-group">{% endif %}
     <label>{{ label }}
-      <input type="{{ type }}" name="{{ field }}" value="{{ values[field] or '' }}" {% if hint %}placeholder="{{ hint }}"{% endif %} {% if field != 'applied_on' %}required{% endif %} {% if field in errors %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
-      {% if type == 'date' %}<button type="button" class="date-trigger" hidden aria-haspopup="dialog" {% if field in errors %}aria-describedby="{{ field }}-error"{% endif %}><span class="date-trigger-label"></span>{{ icon("calendar") }}</button>{% endif %}
+      {% if type == 'date' %}
+        {{ date_control(field, label, values[field], field, field != 'applied_on') }}
+      {% else %}
+        <input type="{{ type }}" name="{{ field }}" value="{{ values[field] or '' }}" placeholder="{{ hint }}" required {% if field in errors %}aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}>
+      {% endif %}
       {{ field_error(field) }}
     </label>
     {% if field == 'location' %}
@@ -37,10 +48,31 @@
     {{ field_error("hourly_salary") }}
     <small id="salary-hint" class="field-hint">Enter Not Listed if the posting doesn’t include an hourly rate.</small>
   </label>
-  <label>Status<select name="status" required {% if 'status' in errors %}aria-invalid="true" aria-describedby="status-error"{% endif %}>
-    <option value="" disabled {% if values.status not in statuses %}selected{% endif %}>Select status</option>
-    {% for status in statuses %}<option {% if values.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
-  </select>{{ field_error("status") }}</label>
+  <div class="status-group">
+    <label>Status<select name="status" required {% if 'status' in errors %}aria-invalid="true" aria-describedby="status-error"{% endif %}>
+      <option value="" disabled {% if values.status not in statuses %}selected{% endif %}>Select status</option>
+      {% for status in statuses %}<option {% if values.status == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+    </select>{{ field_error("status") }}</label>
+    {% set interview_date, _, interview_time = (values.interview_at or '').partition('T') %}
+    <div class="interview-fields" data-status-for="Interviewing" role="group" aria-label="Interview date and time">
+      <label>Date
+        {{ date_control('interview_date', 'Interview date', values.interview_date|default(interview_date), 'interview_at', prompt='Select date') }}
+      </label>
+      <label>Time
+        <input type="time" name="interview_time" value="{{ values.interview_time|default(interview_time) }}"
+          {% if 'interview_at' in errors %}aria-invalid="true" aria-describedby="interview_at-error"{% endif %}>
+        <button type="button" class="date-trigger time-trigger" hidden aria-haspopup="dialog"
+          {% if 'interview_at' in errors %}aria-describedby="interview_at-error"{% endif %}>
+          <span class="date-trigger-label"></span>{{ icon("clock") }}
+        </button>
+      </label>
+      {% if 'interview_at' in errors %}<div class="wide">{{ field_error("interview_at") }}</div>{% endif %}
+    </div>
+    <label data-status-for="Offer">Offer received date
+      {{ date_control('offer_received_on', 'Offer received date', values.offer_received_on, 'offer_received_on') }}
+      {{ field_error("offer_received_on") }}
+    </label>
+  </div>
   <label class="wide"><span class="with-icon">{{ icon("notes") }}Notes</span><textarea name="notes" rows="5" placeholder="e.g. Recruiter contact or interview details" required {% if 'notes' in errors %}aria-invalid="true" aria-describedby="notes-error"{% endif %}>{{ values.notes or '' }}</textarea>
     {{ field_error("notes") }}
   </label>
@@ -69,5 +101,26 @@
     <button type="button" data-close class="with-icon">{{ icon("close") }}<span>Close</span></button>
   </div>
 </dialog>
+<dialog class="date-picker time-picker" aria-labelledby="time-picker-title">
+  <h2 id="time-picker-title">Interview time</h2>
+  <form method="dialog">
+    <output class="time-preview" aria-live="polite"></output>
+    <div class="time-picker-fields">
+      <label>Hour<select name="hour" autofocus>
+        {% for hour in range(1, 13) %}<option>{{ hour }}</option>{% endfor %}
+      </select></label>
+      <label>Minute<select name="minute">
+        {% for minute in range(60) %}<option>{{ '%02d'|format(minute) }}</option>{% endfor %}
+      </select></label>
+      <label>AM / PM<select name="period"><option>AM</option><option>PM</option></select></label>
+    </div>
+    <div class="calendar-footer">
+      <button value="clear">Clear time</button>
+      <button value="cancel">Cancel</button>
+      <button class="time-picker-save" value="save">Set time</button>
+    </div>
+  </form>
+</dialog>
 <script src="{{ url_for('static', filename='date-picker.js') }}" defer></script>
+<script src="{{ url_for('static', filename='time-picker.js') }}" defer></script>
 {% endblock %}

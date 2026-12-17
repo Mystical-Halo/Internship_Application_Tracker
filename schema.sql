@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS applications (
     status TEXT NOT NULL DEFAULT 'Saved'
         CHECK (status IN ('Saved','Applied','Interviewing','Offer','Rejected','Withdrawn')),
     applied_on TEXT,
+    interview_at TEXT,
+    offer_received_on TEXT,
     notes TEXT,
     favorite INTEGER NOT NULL DEFAULT 0,
     expires_on TEXT,

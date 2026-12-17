@@ -57,6 +57,10 @@ def init_db():
         connection.execute("ALTER TABLE applications ADD COLUMN expires_on TEXT")
     if "hourly_salary" not in columns:
         connection.execute("ALTER TABLE applications ADD COLUMN hourly_salary TEXT")
+    if "interview_at" not in columns:
+        connection.execute("ALTER TABLE applications ADD COLUMN interview_at TEXT")
+    if "offer_received_on" not in columns:
+        connection.execute("ALTER TABLE applications ADD COLUMN offer_received_on TEXT")
     if "work_mode" not in columns:
         connection.execute(
             "ALTER TABLE applications ADD COLUMN work_mode TEXT "
